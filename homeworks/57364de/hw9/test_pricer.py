@@ -215,6 +215,7 @@ class TestAsianPricer:
         gamma = pricer.calc_gamma(self.method)
         assert gamma == pytest.approx(expected_gamma)
 ### the put parity test
+####AI note: claude wrote this part I only included it for testing purpuses. 
     @pytest.mark.parametrize('moneyness', moneyness_list)
     def test_asian_put_call_parity(self, moneyness):
         strike = self.spot * moneyness
