@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from scipy.integrate import quad
 from src.pricer import *
 
 MarketData.initialize()
@@ -216,6 +217,22 @@ class TestAsianPricer:
         assert gamma == pytest.approx(expected_gamma)
 
 
+    @pytest.mark.parametrize('moneyness', [0.8, 1.0, 1.2])
+    @pytest.mark.parametrize('expiry, num_mon', [(0.5, 1), (1.0, 12), (2.0, 52)])
+    def test_moment_matching_put_call_parity(self, moneyness, expiry, num_mon):
+        strike = self.spot * moneyness
+        call = AsianContract(self.und, PutCallFwd.CALL, LongShort.LONG, strike, expiry, num_mon)
+        put = AsianContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, expiry, num_mon)
+        call_pv = AsianMomentMatchingPricer(call, self.model, Params()).calc_fair_value()
+        put_pv = AsianMomentMatchingPricer(put, self.model, Params()).calc_fair_value()
+
+        # E^Q[S_t] = S_0 exp(rt) at each contractual fixing.
+        times = np.asarray(call.get_timeline())
+        expected_average = self.spot * np.mean(np.exp(self.model.risk_free_rate * times))
+        parity_value = self.model.calc_df(expiry) * (expected_average - strike)
+        assert call_pv - put_pv == pytest.approx(parity_value, abs=1e-10)
+
+
 class TestBarrierPricer:
     und = Stock.TEST_COMPANY
     model = BSVolModel(und)
@@ -260,7 +277,74 @@ class TestBarrierPricer:
         for i in range(1):
             assert pv[1][i] == pytest.approx(expected_pv[i+1])
 
+    @pytest.mark.parametrize('strike_ratio, barrier_ratio', [
+        (0.9, 0.95), (1.2, 1.0), (1.2, 1.1), (1.1, 1.1), (0.9, 1.2), (1.2, np.inf),
+    ])
+    @pytest.mark.parametrize('position', [LongShort.LONG, LongShort.SHORT])
+    def test_upper_barrier_put_in_out_parity(self, strike_ratio, barrier_ratio, position):
+        strike = self.spot * strike_ratio
+        barrier = self.spot * barrier_ratio
+        vanilla_contract = EuropeanContract(self.und, PutCallFwd.PUT, position, strike, self.exp)
+        vanilla = EuropeanAnalyticPricer(vanilla_contract, self.model, Params()).calc_fair_value()
+        up_in, up_out = [
+            BarrierAnalyticPricer(
+                EuropeanBarrierContract(self.und, PutCallFwd.PUT, position, strike, self.exp,
+                                        self.num_mon, barrier, UpDown.UP, kind),
+                self.model, Params(),
+            ).calc_fair_value()
+            for kind in (InOut.IN, InOut.OUT)
+        ]
+        assert up_in + up_out == pytest.approx(vanilla, abs=1e-10)
+        sign = vanilla_contract.direction
+        assert sign * up_in >= 0
+        assert sign * up_out >= 0
+        if barrier <= self.spot:
+            assert up_in == pytest.approx(vanilla, abs=1e-10)
+            assert up_out == 0
+        elif np.isinf(barrier):
+            assert up_in == 0
+            assert up_out == pytest.approx(vanilla, abs=1e-10)
 
+    @pytest.mark.parametrize('strike, barrier, rate', [(90, 125, -0.03), (125, 110, 0.05)])
+    def test_upper_barrier_put_against_bridge_quadrature(self, strike, barrier, rate):
+        model = BSVolModel(self.und)
+        model.risk_free_rate = rate
+        variance = model.get_vol(strike, self.exp)**2 * self.exp
+        deviation = np.sqrt(variance)
+        drift = rate * self.exp - variance / 2
+        h = np.log(barrier / self.spot)
+        k = np.log(strike / self.spot)
+        upper = (min(h, k) - drift) / deviation
 
+        def survived_payoff(z):
+            log_return = drift + deviation * z
+            survival = -np.expm1(-2 * h * (h - log_return) / variance)
+            return survival * (strike - self.spot * np.exp(log_return)) * norm.pdf(z)
 
+        expected_uop = model.calc_df(self.exp) * quad(survived_payoff, -np.inf, upper)[0]
+        for kind in (InOut.IN, InOut.OUT):
+            values = []
+            for observations in (1, 100):
+                contract = EuropeanBarrierContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike,
+                                                   self.exp, observations, barrier, UpDown.UP, kind)
+                values.append(BarrierAnalyticPricer(contract, model, Params()).calc_fair_value())
+            assert values[0] == values[1]
+            vanilla_contract = EuropeanContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, self.exp)
+            vanilla = EuropeanAnalyticPricer(vanilla_contract, model, Params()).calc_fair_value()
+            expected = expected_uop if kind == InOut.OUT else vanilla - expected_uop
+            assert values[0] == pytest.approx(expected, abs=1e-10)
 
+    @pytest.mark.parametrize('expiry, barrier_ratio, kind', [
+        (0.0, 1.0, InOut.IN), (0.0, 1.01, InOut.OUT),
+        (1.0, 1.01, InOut.IN), (1.0, 1.1, InOut.OUT),
+    ])
+    def test_upper_barrier_put_deterministic_limit(self, expiry, barrier_ratio, kind, monkeypatch):
+        model = BSVolModel(self.und)
+        monkeypatch.setattr(model, 'get_vol', lambda strike, expiry: 0.0)
+        strike = 1.2 * self.spot
+        df = model.calc_df(expiry)
+        for inout in (InOut.IN, InOut.OUT):
+            contract = EuropeanBarrierContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, expiry,
+                                               1, self.spot * barrier_ratio, UpDown.UP, inout)
+            price = BarrierAnalyticPricer(contract, model, Params()).calc_fair_value()
+            assert price == pytest.approx(strike * df - self.spot if inout == kind else 0.0)

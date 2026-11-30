@@ -105,7 +105,7 @@ class Pricer(ABC):
     def raise_unsupported_greek_method_error(
             self,
             method: str,
-            supported: tuple[GreekMethod, ...] = (_.value for _ in GreekMethod)) -> None:
+            supported: tuple[GreekMethod, ...] = (GreekMethod.ANALYTIC, GreekMethod.BUMP)) -> None:
         raise ValueError(f'Unsupported GreekMethod {method} for Pricer {type(self).__name__}. '
                          f'Supported methods are: {", ".join(supported)}')
 
@@ -462,30 +462,44 @@ class GenericMCPricer(Pricer):
         else:
             raise TypeError(f'MC is not supported for model type {type(model).__name__}')
 
-    def calc_fair_value_with_ci(self) -> tuple[float, tuple[float, ...]]:
-        contract = self.contract
-        contractual_timeline = contract.get_timeline()
+    def calc_delta(self, method: GreekMethod) -> float:
+        if method == GreekMethod.BUMP:
+            return super().calc_delta(method)
+        if method != GreekMethod.PATH_SCALING:
+            self.raise_unsupported_greek_method_error(method, (GreekMethod.BUMP, GreekMethod.PATH_SCALING))
+
+        # Each GBM step is proportional to its input spot with volatility fixed.
+        spot = self.model.spot
+        bump_size = self.relative_bump_size * spot
         spot_paths = self.mc_method.simulate_spot_paths()
-        num_of_paths = self.params.num_of_paths
-        path_payoff = np.empty(num_of_paths)
-        for path in range(num_of_paths):
-            fixing_schedule = dict(zip([0] + contractual_timeline,
-                                        np.concatenate((np.array([self.model.spot]), spot_paths[path, :])) ))
-            path_payoff[path] = contract.payoff(fixing_schedule)
-        maturity = contract.expiry
+        up_spot, down_spot = spot + bump_size, spot - bump_size
+        up_payoff = self._path_payoffs(spot_paths * (up_spot / spot), up_spot)
+        down_payoff = self._path_payoffs(spot_paths * (down_spot / spot), down_spot)
+        df = self.model.calc_df(self.contract.expiry)
+        return df * (mean(up_payoff) - mean(down_payoff)) / (2 * bump_size)
+
+    def _path_payoffs(self, spot_paths: np.ndarray, initial_spot: float) -> np.ndarray:
+        fixing_times = [0] + self.contract.get_timeline()
+        path_payoff = np.empty(len(spot_paths))
+        for path, fixings in enumerate(spot_paths):
+            fixing_schedule = dict(zip(fixing_times, (initial_spot, *fixings)))
+            path_payoff[path] = self.contract.payoff(fixing_schedule)
         if self.params.control_variate:
-            # adjust path_payoff inplace
-            self.apply_control_var_adj(path_payoff, spot_paths)
-        fv = mean(path_payoff) * self.model.calc_df(maturity)
-        fv_conf_interval = tuple([(mean(path_payoff) + 1.96 * mult * np.std(path_payoff, ddof=1) /
-                                   np.sqrt(self.params.num_of_paths)) * self.model.calc_df(maturity)
-                                  for mult in [-1, 1]])
-        return fv, fv_conf_interval
+            self.apply_control_var_adj(path_payoff, spot_paths, initial_spot - self.model.spot)
+        return path_payoff
+
+    def calc_fair_value_with_ci(self) -> tuple[float, tuple[float, ...]]:
+        spot_paths = self.mc_method.simulate_spot_paths()
+        path_payoff = self._path_payoffs(spot_paths, self.model.spot)
+        df = self.model.calc_df(self.contract.expiry)
+        fv = mean(path_payoff) * df
+        half_width = 1.96 * np.std(path_payoff, ddof=1) / np.sqrt(self.params.num_of_paths) * df
+        return fv, (fv - half_width, fv + half_width)
 
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
 
-    def apply_control_var_adj(self, path_payoff, spot_paths) -> None:
+    def apply_control_var_adj(self, path_payoff, spot_paths, spot_shift: float = 0.0) -> None:
         pricer_cv = self.get_controlvar_helper_pricer(self.contract)
         contract_cv = pricer_cv.contract
         num_of_path = len(path_payoff)
@@ -495,7 +509,8 @@ class GenericMCPricer(Pricer):
             path_payoff_cv[path] = contract_cv.payoff(fixing_schedule)
         cov = np.cov(path_payoff, path_payoff_cv)
         b = cov[0][1]/cov[1][1]
-        contract_cv_mean = pricer_cv.calc_fair_value() / self.model.calc_df(contract_cv.expiry)
+        # The long forward control PV moves one-for-one with its initial spot.
+        contract_cv_mean = (pricer_cv.calc_fair_value() + spot_shift) / self.model.calc_df(contract_cv.expiry)
         for i in range(num_of_path):
             path_payoff[i] = path_payoff[i] - b * (path_payoff_cv[i] - contract_cv_mean)
 
@@ -555,6 +570,51 @@ class BarrierAnalyticPricer(Pricer):
         d2 = EuropeanAnalyticPricer.calc_d2(spot / strike, vol, rate, time_to_expiry)
         return spot * norm.cdf(d1) - strike * df * norm.cdf(d2)
 
+    @staticmethod
+    def _upper_barrier_put_prices(
+        spot: float, strike: float, barrier: float, vol: float, rate: float, expiry: float, df: float
+    ) -> tuple[float, float]:
+        """Return unsigned continuous up-and-in and up-and-out put prices."""
+        if expiry < 0:
+            raise ValueError('Time to expiry must be nonnegative')
+        if expiry == 0 or vol == 0:
+            terminal = spot * math.exp(rate * expiry)
+            vanilla = df * max(strike - terminal, 0.0)
+            return (vanilla, 0.0) if max(spot, terminal) >= barrier else (0.0, vanilla)
+
+        variance = vol**2 * expiry
+        deviation = math.sqrt(variance)
+        drift = (rate - 0.5 * vol**2) * expiry
+        log_spot, log_strike = math.log(spot), math.log(strike)
+        log_moneyness = log_strike - log_spot
+
+        def truncated_put(cutoff: float, log_mean: float, log_weight: float = 0.0) -> float:
+            # Integrate the put payoff below the cutoff under a weighted normal law
+            # for the terminal log return. Combining the weights in log space
+            # avoids large reflection weights times tiny normal probabilities.
+            z = (cutoff - log_mean) / deviation
+            cash = math.exp(log_strike + log_weight + norm.logcdf(z))
+            asset = math.exp(log_spot + log_weight + log_mean + variance / 2
+                             + norm.logcdf(z - deviation))
+            return df * (cash - asset)
+
+        vanilla = max(0.0, truncated_put(log_moneyness, drift))
+        if spot >= barrier:
+            return vanilla, 0.0
+        if math.isinf(barrier):
+            return 0.0, vanilla
+
+        log_barrier = math.log(barrier) - log_spot
+        cutoff = min(log_moneyness, log_barrier)
+        # Reflection gives the hit-and-finish-below-barrier density as a normal
+        # with shifted mean, multiplied by exp(2 * drift * log_barrier / variance).
+        knock_in = truncated_put(cutoff, drift + 2 * log_barrier, 2 * drift * log_barrier / variance)
+        if barrier < strike:
+            # Terminal prices at or above the barrier imply a hit.
+            knock_in += vanilla - truncated_put(log_barrier, drift)
+        knock_in = min(vanilla, max(0.0, knock_in))
+        return knock_in, vanilla - knock_in
+
     def calc_fair_value(self) -> float:
         direction = self.contract.direction
         strike = self.contract.strike
@@ -567,6 +627,12 @@ class BarrierAnalyticPricer(Pricer):
         barrier = self.contract.barrier.barrier_level
         updown = self.contract.barrier.up_down
         inout = self.contract.barrier.in_out
+
+        if self.contract.derivative_type == PutCallFwd.PUT and updown == UpDown.UP:
+            up_in, up_out = self._upper_barrier_put_prices(
+                spot, strike, barrier, vol, rate, time_to_expiry, df
+            )
+            return direction * (up_in if inout == InOut.IN else up_out)
 
         if self.contract.derivative_type == PutCallFwd.CALL:
             if updown == UpDown.DOWN:
