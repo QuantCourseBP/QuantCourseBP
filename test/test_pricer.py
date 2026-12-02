@@ -215,6 +215,20 @@ class TestAsianPricer:
         gamma = pricer.calc_gamma(self.method)
         assert gamma == pytest.approx(expected_gamma)
 
+### the put parity test
+    @pytest.mark.parametrize('moneyness', moneyness_list)
+    def test_asian_put_call_parity(self, moneyness):
+        strike = self.spot * moneyness
+        call = AsianContract(self.und, PutCallFwd.CALL, LongShort.LONG, strike, self.exp, self.num_mon)
+        put = AsianContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, self.exp, self.num_mon)
+        pv_call = AsianMomentMatchingPricer(call, self.model, Params()).calc_fair_value()
+        pv_put = AsianMomentMatchingPricer(put, self.model, Params()).calc_fair_value()
+
+        timeline = call.get_timeline()
+        rate = self.model.risk_free_rate
+        expected_average = self.spot / len(timeline) * sum(np.exp(rate * t) for t in timeline)
+        discount = self.model.calc_df(self.exp)
+        assert pv_call - pv_put == pytest.approx(discount * (expected_average - strike))
 
 class TestBarrierPricer:
     und = Stock.TEST_COMPANY
@@ -261,6 +275,19 @@ class TestBarrierPricer:
             assert pv[1][i] == pytest.approx(expected_pv[i+1])
 
 
+    @pytest.mark.parametrize('moneyness', moneyness_list)
+    def test_barrier_in_out_parity_put(self, moneyness):
+        strike = self.spot *moneyness
+        params = Params()
+        barrier = 1.5*max(strike, self.spot) #must be bigger than strike to the parity to hold
+        contract_uip = EuropeanBarrierContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, self.exp,self.num_mon, barrier, UpDown.UP, InOut.IN)
+        contract_uop = EuropeanBarrierContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, self.exp, self.num_mon, barrier, UpDown.UP, InOut.OUT)
+        pv_uip = BarrierAnalyticPricer(contract_uip, self.model, params).calc_fair_value()
+        pv_uop = BarrierAnalyticPricer(contract_uop, self.model, params).calc_fair_value()
 
+        contract_vanilla = EuropeanContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, self.exp)
+        pv_vanilla = EuropeanAnalyticPricer(contract_vanilla, self.model, params).calc_fair_value()
+        
+        assert pv_uip + pv_uop == pytest.approx(pv_vanilla, abs = 1e-6)
 
 

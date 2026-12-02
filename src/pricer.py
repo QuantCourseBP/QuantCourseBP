@@ -554,7 +554,12 @@ class BarrierAnalyticPricer(Pricer):
         d1 = EuropeanAnalyticPricer.calc_d1(spot / strike, vol, rate, time_to_expiry)
         d2 = EuropeanAnalyticPricer.calc_d2(spot / strike, vol, rate, time_to_expiry)
         return spot * norm.cdf(d1) - strike * df * norm.cdf(d2)
-
+    
+    @staticmethod
+    def bs_put(spot: float, strike: float, vol: float, rate: float, time_to_expiry: float, df: float) -> float:
+        d1 = EuropeanAnalyticPricer.calc_d1(spot / strike, vol, rate, time_to_expiry)
+        d2 = EuropeanAnalyticPricer.calc_d2(spot / strike, vol, rate, time_to_expiry)
+        return  strike * df * norm.cdf(-d2)- spot * norm.cdf(-d1)
     def calc_fair_value(self) -> float:
         direction = self.contract.direction
         strike = self.contract.strike
@@ -578,9 +583,20 @@ class BarrierAnalyticPricer(Pricer):
                     price_dic = direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
                         BarrierAnalyticPricer.bs_call(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
                     return price_bs - price_dic
+        if self.contract.derivative_type == PutCallFwd.PUT:
+            if updown == UpDown.UP:
+                #UIP see lec notes formula
+                if inout == InOut.IN: 
+                    return direction * spot * (barrier / spot) ** (2 * rate / vol **2) * \
+                        BarrierAnalyticPricer.bs_put(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
+                #UOP
+                if inout == InOut.OUT:
+                    price_bs = BarrierAnalyticPricer.bs_put(spot, strike, vol, rate, time_to_expiry, df)
+                    price_uip = direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
+                        BarrierAnalyticPricer.bs_put(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
+                    return (price_bs - price_uip )     
         else:
-            self.raise_pricer_not_implemented_error()
- 
+            self.raise_pricer_not_implemented_error() 
 
 class BarrierBrownianBridgePricer(Pricer):
     def __init__(self, contract: EuropeanBarrierContract, model: MarketModel, params: Params):
