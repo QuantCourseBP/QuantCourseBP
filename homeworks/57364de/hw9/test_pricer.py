@@ -215,7 +215,6 @@ class TestAsianPricer:
         gamma = pricer.calc_gamma(self.method)
         assert gamma == pytest.approx(expected_gamma)
 ### the put parity test
-####AI note: claude wrote this part I only included it for testing purpuses. 
     @pytest.mark.parametrize('moneyness', moneyness_list)
     def test_asian_put_call_parity(self, moneyness):
         strike = self.spot * moneyness
@@ -229,7 +228,6 @@ class TestAsianPricer:
         expected_average = self.spot / len(timeline) * sum(np.exp(rate * t) for t in timeline)
         discount = self.model.calc_df(self.exp)
         assert pv_call - pv_put == pytest.approx(discount * (expected_average - strike))
-#######
 
 
 class TestBarrierPricer:
