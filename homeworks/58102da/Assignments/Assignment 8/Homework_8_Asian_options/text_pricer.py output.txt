@@ -1,0 +1,52 @@
+C:\Users\User\Documents\MSc\FinancialProcesses\Homework_8_Asian_options\test>pytest test_pricer.py::TestAsianPricer -v
+================================================= test session starts =================================================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\User\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\User\Documents\MSc\FinancialProcesses\Homework_8_Asian_options\test
+plugins: anyio-4.15.1
+collected 14 items
+
+test_pricer.py::TestAsianPricer::test_asian_pricer[0.7-31.05527716868351-0.00173634060894301] PASSED             [  7%]
+test_pricer.py::TestAsianPricer::test_asian_pricer[0.8-22.010208533350703-0.007193813056463938] PASSED           [ 14%]
+test_pricer.py::TestAsianPricer::test_asian_pricer[0.9-14.092967347218911-0.01565368467101358] PASSED            [ 21%]
+test_pricer.py::TestAsianPricer::test_asian_pricer[1.0-8.055655385255257-0.02149612527253897] PASSED             [ 28%]
+test_pricer.py::TestAsianPricer::test_asian_pricer[1.1-4.114116236896775-0.021052529737006775] PASSED            [ 35%]
+test_pricer.py::TestAsianPricer::test_asian_pricer[1.2-1.8952610528938865-0.016001929107746227] PASSED           [ 42%]
+test_pricer.py::TestAsianPricer::test_asian_pricer[1.3-0.7982257390694725-0.010026197274399684] PASSED           [ 50%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[0.7] PASSED                                          [ 57%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[0.8] PASSED                                          [ 64%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[0.9] PASSED                                          [ 71%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[1.0] PASSED                                          [ 78%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[1.1] PASSED                                          [ 85%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[1.2] PASSED                                          [ 92%]
+test_pricer.py::TestAsianPricer::test_asian_put_call_parity[1.3] PASSED                                          [100%]
+
+================================================== warnings summary ===================================================
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:64
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+    parse = parser.parseString(pattern)
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+    parser.resetCache()
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_mathtext.py:45
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_mathtext.py:45: PyparsingDeprecationWarning: 'enablePackrat' deprecated - use 'enable_packrat'
+    ParserElement.enablePackrat()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================================== 14 passed, 14 warnings in 7.30s ===========================================
