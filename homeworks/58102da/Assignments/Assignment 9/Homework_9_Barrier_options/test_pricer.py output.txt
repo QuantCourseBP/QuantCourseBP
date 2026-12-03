@@ -1,0 +1,94 @@
+C:\Users\User\Documents\MSc\FinancialProcesses\Homework_9_Barrier_options\test>pytest test_pricer.py::TestBarrierPricer -v
+================================================= test session starts =================================================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\User\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\User\Documents\MSc\FinancialProcesses\Homework_9_Barrier_options\test
+plugins: anyio-4.15.1
+collected 56 items
+
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[0.7-17.590846234380994-0.021967522460151656] PASSED [  1%]
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[0.8-11.87723169824169-0.02151691105424014] PASSED [  3%]
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[0.9-7.704228407261273-0.019387672150170232] PASSED [  5%]
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[1.0-4.838479479055546-0.016169753179283042] PASSED [  7%]
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[1.1-2.963276479066368-0.012638449622107917] PASSED [  8%]
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[1.2-1.7806959944654814-0.00937559239729513] PASSED [ 10%]
+test_pricer.py::TestBarrierPricer::test_barrier_analytic_pricer[1.3-1.0552699267786232-0.006674222683586084] PASSED [ 12%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[0.7-expected_pv0] PASSED                               [ 14%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[0.8-expected_pv1] PASSED                               [ 16%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[0.9-expected_pv2] PASSED                               [ 17%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[1.0-expected_pv3] PASSED                               [ 19%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[1.1-expected_pv4] PASSED                               [ 21%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[1.2-expected_pv5] PASSED                               [ 23%]
+test_pricer.py::TestBarrierPricer::test_barrier_MC_pricer[1.3-expected_pv6] PASSED                               [ 25%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-0.7] PASSED                       [ 26%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-0.8] PASSED                       [ 28%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-0.9] PASSED                       [ 30%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-1.0] PASSED                       [ 32%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-1.1] PASSED                       [ 33%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-1.2] PASSED                       [ 35%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.3-1.3] PASSED                       [ 37%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-0.7] PASSED                      [ 39%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-0.8] PASSED                      [ 41%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-0.9] PASSED                      [ 42%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-1.0] PASSED                      [ 44%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-1.1] PASSED                      [ 46%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-1.2] PASSED                      [ 48%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-1.65-1.3] PASSED                      [ 50%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-0.7] PASSED                       [ 51%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-0.8] PASSED                       [ 53%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-0.9] PASSED                       [ 55%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-1.0] PASSED                       [ 57%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-1.1] PASSED                       [ 58%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-1.2] PASSED                       [ 60%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[LONG-2.0-1.3] PASSED                       [ 62%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-0.7] PASSED                      [ 64%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-0.8] PASSED                      [ 66%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-0.9] PASSED                      [ 67%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-1.0] PASSED                      [ 69%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-1.1] PASSED                      [ 71%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-1.2] PASSED                      [ 73%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.3-1.3] PASSED                      [ 75%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-0.7] PASSED                     [ 76%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-0.8] PASSED                     [ 78%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-0.9] PASSED                     [ 80%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-1.0] PASSED                     [ 82%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-1.1] PASSED                     [ 83%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-1.2] PASSED                     [ 85%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-1.65-1.3] PASSED                     [ 87%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-0.7] PASSED                      [ 89%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-0.8] PASSED                      [ 91%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-0.9] PASSED                      [ 92%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-1.0] PASSED                      [ 94%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-1.1] PASSED                      [ 96%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-1.2] PASSED                      [ 98%]
+test_pricer.py::TestBarrierPricer::test_barrier_uip_uop_in_out_parity[SHORT-2.0-1.3] PASSED                      [100%]
+
+================================================== warnings summary ===================================================
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:64
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+    parse = parser.parseString(pattern)
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+    parser.resetCache()
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_mathtext.py:45
+  C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\site-packages\matplotlib\_mathtext.py:45: PyparsingDeprecationWarning: 'enablePackrat' deprecated - use 'enable_packrat'
+    ParserElement.enablePackrat()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================================== 56 passed, 14 warnings in 2.34s ===========================================
