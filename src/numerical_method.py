@@ -87,11 +87,14 @@ class MCMethodFlatVol(MCMethod):
         rate = self.model.risk_free_rate
         dt = t_to - t_from
         if self.params.evolve_spot_method == MCNumMethod.EXACT:
-            new_spot = spot_from * np.exp((rate - 0.5 * vol**2) * dt + (vol * z * np.sqrt(dt)))
+            new_spot = spot_from * np.exp((rate - 0.5 * vol**2) * dt + vol * z * np.sqrt(dt))
         elif self.params.evolve_spot_method == MCNumMethod.EULER:
-            new_spot = spot_from + rate*spot_from*dt + vol*spot_from*z*np.sqrt(dt)
+            new_spot = spot_from + rate * spot_from * dt + vol * spot_from * z * np.sqrt(dt)
+        elif self.params.evolve_spot_method == MCNumMethod.MILSTEIN:
+            new_spot = (spot_from + rate * spot_from * dt + vol * spot_from * z * np.sqrt(dt)
+                        + 0.5 * (vol**2) * spot_from * (z**2 - 1.0) * dt)
         else:
-            raise TypeError(self.params.evolve_spot_method + " evolve method is not implemented")
+            raise TypeError(f"{self.params.evolve_spot_method} is not implemented")
         return new_spot
 
 

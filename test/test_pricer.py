@@ -215,6 +215,23 @@ class TestAsianPricer:
         gamma = pricer.calc_gamma(self.method)
         assert gamma == pytest.approx(expected_gamma)
 
+    @pytest.mark.parametrize('moneyness', [0.8, 1.0, 1.2])
+    def test_put_call_parity(self, moneyness):
+        # Compare Asian call minus put against the forward value of the average
+        strike = self.spot * moneyness
+        call_contract = AsianContract(self.und, PutCallFwd.CALL, LongShort.LONG, strike, self.exp, self.num_mon)
+        put_contract = AsianContract(self.und, PutCallFwd.PUT, LongShort.LONG, strike, self.exp, self.num_mon)
+
+        call_pv = AsianMomentMatchingPricer(call_contract, self.model, Params()).calc_fair_value()
+        put_pv = AsianMomentMatchingPricer(put_contract, self.model, Params()).calc_fair_value()
+
+        timeline = call_contract.get_timeline()
+        df = self.model.calc_df(self.exp)
+        expected_avg = self.spot * np.mean([np.exp(self.model.risk_free_rate * t) for t in timeline])
+        forward_pv = (expected_avg - strike) * df
+
+        assert (call_pv - put_pv) == pytest.approx(forward_pv)
+
 
 class TestBarrierPricer:
     und = Stock.TEST_COMPANY

@@ -9,6 +9,7 @@ from src.contract import *
 from src.model import *
 from src.numerical_method import *
 
+
 class Pricer(ABC):
     # Only for theta calculation via bump and revaluation
     valuation_time: float = 0.0
@@ -412,7 +413,6 @@ class GenericPDEPricer(Pricer):
         self.nt_steps = self.bsPDE.num_of_time_steps  # Number of time steps
         self.method = params.method
 
-
     def calc_fair_value(self) -> float:
         if self.params.method == BSPDEMethod.EXPLICIT:
             self.bsPDE.explicit_method()
@@ -453,7 +453,6 @@ class AmericanPDEPricer(GenericPDEPricer):
         self.contract: AmericanContract = contract
 
 
-
 class GenericMCPricer(Pricer):
     def __init__(self, contract: Contract, model: MarketModel, params: MCParams):
         super().__init__(contract, model, params)
@@ -470,7 +469,7 @@ class GenericMCPricer(Pricer):
         path_payoff = np.empty(num_of_paths)
         for path in range(num_of_paths):
             fixing_schedule = dict(zip([0] + contractual_timeline,
-                                        np.concatenate((np.array([self.model.spot]), spot_paths[path, :])) ))
+                                        np.concatenate((np.array([self.model.spot]), spot_paths[path, :]))))
             path_payoff[path] = contract.payoff(fixing_schedule)
         maturity = contract.expiry
         if self.params.control_variate:
@@ -485,6 +484,31 @@ class GenericMCPricer(Pricer):
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
 
+    def calc_delta_scaled(self) -> float:
+        # Scale simulated paths for FlatVolModel without resimulating
+        if not isinstance(self.model, FlatVolModel):
+            raise TypeError("Scaled delta is only supported for FlatVolModel.")
+
+        bump = self.relative_bump_size
+        timeline = self.contract.get_timeline()
+        spot_paths = self.mc_method.simulate_spot_paths()
+        num_paths = self.params.num_of_paths
+        df = self.model.calc_df(self.contract.expiry)
+
+        payoffs_up = np.empty(num_paths)
+        payoffs_down = np.empty(num_paths)
+
+        for i in range(num_paths):
+            path = np.concatenate((np.array([self.model.spot]), spot_paths[i, :]))
+            sched_up = dict(zip([0] + timeline, path * (1.0 + bump)))
+            sched_down = dict(zip([0] + timeline, path * (1.0 - bump)))
+            payoffs_up[i] = self.contract.payoff(sched_up)
+            payoffs_down[i] = self.contract.payoff(sched_down)
+
+        pv_up = np.mean(payoffs_up) * df
+        pv_down = np.mean(payoffs_down) * df
+        return (pv_up - pv_down) / (2.0 * bump * self.model.spot)
+
     def apply_control_var_adj(self, path_payoff, spot_paths) -> None:
         pricer_cv = self.get_controlvar_helper_pricer(self.contract)
         contract_cv = pricer_cv.contract
@@ -494,7 +518,7 @@ class GenericMCPricer(Pricer):
             fixing_schedule = dict(zip(contract_cv.get_timeline(), spot_paths[path, :]))
             path_payoff_cv[path] = contract_cv.payoff(fixing_schedule)
         cov = np.cov(path_payoff, path_payoff_cv)
-        b = cov[0][1]/cov[1][1]
+        b = cov[0][1] / cov[1][1]
         contract_cv_mean = pricer_cv.calc_fair_value() / self.model.calc_df(contract_cv.expiry)
         for i in range(num_of_path):
             path_payoff[i] = path_payoff[i] - b * (path_payoff_cv[i] - contract_cv_mean)
@@ -527,17 +551,17 @@ class AsianMomentMatchingPricer(Pricer):
         df = self.model.calc_df(time_to_expiry)
 
         n = len(timeline)
-        moment_first = spot / n * sum([np.exp(rate*t_i) for t_i in timeline])
-        moment_second = spot**2/n**2 * sum(
-            [np.exp(rate*(t_i+t_j) + vol**2*min(t_i, t_j)) for t_i in timeline for t_j in timeline])
-        param1 = 2*np.log(moment_first/spot) - np.log(moment_second/spot**2)/2
-        param2 = math.sqrt(np.log(moment_second/spot**2) - 2*np.log(moment_first/spot))
-        d1 = (np.log(spot/strike) + param1 + param2**2) / param2
+        moment_first = spot / n * sum([np.exp(rate * t_i) for t_i in timeline])
+        moment_second = spot**2 / n**2 * sum(
+            [np.exp(rate * (t_i + t_j) + vol**2 * min(t_i, t_j)) for t_i in timeline for t_j in timeline])
+        param1 = 2 * np.log(moment_first / spot) - np.log(moment_second / spot**2) / 2
+        param2 = math.sqrt(np.log(moment_second / spot**2) - 2 * np.log(moment_first / spot))
+        d1 = (np.log(spot / strike) + param1 + param2**2) / param2
         d2 = d1 - param2
         if self.contract.derivative_type == PutCallFwd.CALL:
-            return direction * df * (spot * np.exp(param1 + (param2**2)/2) * norm.cdf(d1) - strike * norm.cdf(d2))
+            return direction * df * (spot * np.exp(param1 + (param2**2) / 2) * norm.cdf(d1) - strike * norm.cdf(d2))
         elif self.contract.derivative_type == PutCallFwd.PUT:
-            return direction * df * (strike * norm.cdf(-d2) - (spot * np.exp(param1 + (param2**2)/2)) * norm.cdf(-d1))
+            return direction * df * (strike * norm.cdf(-d2) - (spot * np.exp(param1 + (param2**2) / 2)) * norm.cdf(-d1))
         else:
             self.contract.raise_incorrect_derivative_type_error()
 
@@ -571,7 +595,7 @@ class BarrierAnalyticPricer(Pricer):
         if self.contract.derivative_type == PutCallFwd.CALL:
             if updown == UpDown.DOWN:
                 if inout == InOut.IN:
-                    return direction * spot * (barrier / spot) ** (2 * rate / vol **2) * \
+                    return direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
                         BarrierAnalyticPricer.bs_call(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
                 if inout == InOut.OUT:
                     price_bs = BarrierAnalyticPricer.bs_call(spot, strike, vol, rate, time_to_expiry, df)
@@ -580,7 +604,7 @@ class BarrierAnalyticPricer(Pricer):
                     return price_bs - price_dic
         else:
             self.raise_pricer_not_implemented_error()
- 
+
 
 class BarrierBrownianBridgePricer(Pricer):
     def __init__(self, contract: EuropeanBarrierContract, model: MarketModel, params: Params):
@@ -596,24 +620,21 @@ class BarrierBrownianBridgePricer(Pricer):
             raise TypeError(f'MC is not supported for model type {type(contract).__name__}')
 
     def calc_fair_value_with_ci(self) -> float:
-            contract = self.contract
-            contractual_timeline = contract.get_timeline()
-            spot_paths = self.mc_method.simulate_spot_paths()
-            num_of_paths = self.params.num_of_paths
-            vol = self.model.get_vol(contract.strike, contract.expiry)
-            path_payoff = np.empty(num_of_paths)
-            for path in range(num_of_paths):
-                fixing_schedule = dict(zip([0] + contractual_timeline,
-                                           np.concatenate((np.array([self.model.spot]), spot_paths[path, :])) ))
-                path_payoff[path] = contract.payoff(fixing_schedule, vol)
-            maturity = contract.expiry
-            fv = mean(path_payoff) * self.model.calc_df(maturity)
-            fv_contint = [(mean(path_payoff) + 1.96 * mult * np.std(path_payoff, ddof=1) / np.sqrt(self.params.num_of_paths))
-                          * self.model.calc_df(maturity) for mult in [-1, 1]]
-            return fv, fv_contint
+        contract = self.contract
+        contractual_timeline = contract.get_timeline()
+        spot_paths = self.mc_method.simulate_spot_paths()
+        num_of_paths = self.params.num_of_paths
+        vol = self.model.get_vol(contract.strike, contract.expiry)
+        path_payoff = np.empty(num_of_paths)
+        for path in range(num_of_paths):
+            fixing_schedule = dict(zip([0] + contractual_timeline,
+                                       np.concatenate((np.array([self.model.spot]), spot_paths[path, :]))))
+            path_payoff[path] = contract.payoff(fixing_schedule, vol)
+        maturity = contract.expiry
+        fv = mean(path_payoff) * self.model.calc_df(maturity)
+        fv_contint = [(mean(path_payoff) + 1.96 * mult * np.std(path_payoff, ddof=1) / np.sqrt(self.params.num_of_paths))
+                      - self.model.calc_df(maturity) for mult in [-1, 1]]
+        return fv, fv_contint
 
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
-
-
-
