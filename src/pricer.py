@@ -485,6 +485,57 @@ class GenericMCPricer(Pricer):
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
 
+    # NEW CODE: Improved Delta Calculation Using Scaled Simulated Paths
+
+    def calc_delta_scaled(self) -> float:
+        delta = self.relative_bump_size
+
+        # Simulate paths only once
+        spot_paths = self.mc_method.simulate_spot_paths()
+
+        num_of_paths = self.params.num_of_paths
+        contractual_timeline = self.contract.get_timeline()
+
+        payoff_plus = np.empty(num_of_paths)
+        payoff_minus = np.empty(num_of_paths)
+
+        for path in range(num_of_paths):
+
+            # Scale paths upward
+            fixing_schedule_plus = dict(zip(
+                [0] + contractual_timeline,
+                np.concatenate((
+                    np.array([self.model.spot * (1 + delta)]),
+                    spot_paths[path, :] * (1 + delta)
+                ))
+            ))
+
+            # Scale paths downward
+            fixing_schedule_minus = dict(zip(
+                [0] + contractual_timeline,
+                np.concatenate((
+                    np.array([self.model.spot * (1 - delta)]),
+                    spot_paths[path, :] * (1 - delta)
+                ))
+            ))
+
+            payoff_plus[path] = self.contract.payoff(fixing_schedule_plus)
+            payoff_minus[path] = self.contract.payoff(fixing_schedule_minus)
+
+        # Calculate perturbed option prices
+        discount = self.model.calc_df(self.contract.expiry)
+
+        value_plus = mean(payoff_plus) * discount
+        value_minus = mean(payoff_minus) * discount
+
+        # Calculate Delta using central finite differences
+        return (value_plus - value_minus) / (
+            2 * delta * self.model.spot
+        )
+
+    # END NEW CODE
+
+
     def apply_control_var_adj(self, path_payoff, spot_paths) -> None:
         pricer_cv = self.get_controlvar_helper_pricer(self.contract)
         contract_cv = pricer_cv.contract
