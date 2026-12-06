@@ -555,6 +555,12 @@ class BarrierAnalyticPricer(Pricer):
         d2 = EuropeanAnalyticPricer.calc_d2(spot / strike, vol, rate, time_to_expiry)
         return spot * norm.cdf(d1) - strike * df * norm.cdf(d2)
 
+    @staticmethod
+    def bs_put(spot: float, strike: float, vol: float, rate: float, time_to_expiry: float, df: float) -> float:
+        d1 = EuropeanAnalyticPricer.calc_d1(spot / strike, vol, rate, time_to_expiry)
+        d2 = EuropeanAnalyticPricer.calc_d2(spot / strike, vol, rate, time_to_expiry)
+        return strike * df * norm.cdf(-d2) - spot * norm.cdf(-d1)
+
     def calc_fair_value(self) -> float:
         direction = self.contract.direction
         strike = self.contract.strike
@@ -568,16 +574,30 @@ class BarrierAnalyticPricer(Pricer):
         updown = self.contract.barrier.up_down
         inout = self.contract.barrier.in_out
 
-        if self.contract.derivative_type == PutCallFwd.CALL:
+        if self.contract.derivative_type == PutCallFwd.CALL and barrier <= strike:
             if updown == UpDown.DOWN:
                 if inout == InOut.IN:
-                    return direction * spot * (barrier / spot) ** (2 * rate / vol **2) * \
+                    return direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
                         BarrierAnalyticPricer.bs_call(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
                 if inout == InOut.OUT:
                     price_bs = BarrierAnalyticPricer.bs_call(spot, strike, vol, rate, time_to_expiry, df)
-                    price_dic = direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
+                    price_dic =  spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
                         BarrierAnalyticPricer.bs_call(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
-                    return price_bs - price_dic
+                    return direction * (price_bs - price_dic)
+            else:
+                self.raise_pricer_not_implemented_error()
+        elif self.contract.derivative_type == PutCallFwd.PUT and barrier >= strike:
+            # U-I/O-P only in the case B>=K
+            if updown == UpDown.UP:
+                S0_corr =  spot * (barrier / spot) ** (2 * rate / vol ** 2)
+                if inout == InOut.IN:
+                    return direction * S0_corr * BarrierAnalyticPricer.bs_put(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
+                if inout == InOut.OUT:
+                    price_bs = BarrierAnalyticPricer.bs_put(spot, strike, vol, rate, time_to_expiry, df)
+                    price_dic = S0_corr * BarrierAnalyticPricer.bs_put(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
+                    return direction * (price_bs - price_dic)
+            else:
+                self.raise_pricer_not_implemented_error()
         else:
             self.raise_pricer_not_implemented_error()
  
