@@ -26,7 +26,7 @@ class Measure(str, Enum):
 class GreekMethod(str, Enum):
     ANALYTIC: str = 'ANALYTIC'
     BUMP: str = 'BUMP'
-
+    BUMP_SCALED: str = 'BUMP_SCALED'
 
 class LongShort(str, Enum):
     LONG: str = 'LONG'

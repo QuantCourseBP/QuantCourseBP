@@ -462,10 +462,11 @@ class GenericMCPricer(Pricer):
         else:
             raise TypeError(f'MC is not supported for model type {type(model).__name__}')
 
-    def calc_fair_value_with_ci(self) -> tuple[float, tuple[float, ...]]:
+    def calc_fair_value_with_ci(self, spot_paths=None) -> tuple[float, tuple[float, ...]]:
         contract = self.contract
         contractual_timeline = contract.get_timeline()
-        spot_paths = self.mc_method.simulate_spot_paths()
+        if spot_paths is None:
+            spot_paths = self.mc_method.simulate_spot_paths()
         num_of_paths = self.params.num_of_paths
         path_payoff = np.empty(num_of_paths)
         for path in range(num_of_paths):
@@ -484,6 +485,28 @@ class GenericMCPricer(Pricer):
 
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
+
+    def calc_delta(self, method: GreekMethod) -> float:
+        if method == GreekMethod.BUMP:
+            return super().calc_delta(method)
+        elif method == GreekMethod.BUMP_SCALED:
+            if not isinstance(self.model, FlatVolModel):
+                raise TypeError('Scaled delta is only implemented for FlatVolModel')
+
+            bump_size = self.relative_bump_size * self.model.spot
+            spot_paths = self.mc_method.simulate_spot_paths()
+            bumped_fair_values = list()
+
+            for b in (bump_size, -bump_size):
+                model = copy.deepcopy(self.model)
+                model.bump_spot(b)
+                bumped_pricer = self.create_pricer(self.contract, model, self.params)
+                scaled_paths = spot_paths * (model.spot / self.model.spot)
+                bumped_fair_values.append(bumped_pricer.calc_fair_value_with_ci(scaled_paths)[0])
+
+            return (bumped_fair_values[0] - bumped_fair_values[1]) / (2 * bump_size)
+        else:
+            self.raise_unsupported_greek_method_error(method, (GreekMethod.BUMP, GreekMethod.BUMP_SCALED))
 
     def apply_control_var_adj(self, path_payoff, spot_paths) -> None:
         pricer_cv = self.get_controlvar_helper_pricer(self.contract)
