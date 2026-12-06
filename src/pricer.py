@@ -602,8 +602,55 @@ class BarrierAnalyticPricer(Pricer):
                     price_dic = direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
                         BarrierAnalyticPricer.bs_call(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
                     return price_bs - price_dic
-        else:
             self.raise_pricer_not_implemented_error()
+
+        elif self.contract.derivative_type == PutCallFwd.PUT:
+            if updown == UpDown.UP:
+                # Price vanilla put with matching contract details
+                vanilla_contract = EuropeanContract(
+                    self.contract.underlying, PutCallFwd.PUT, self.contract.long_short, strike, expiry
+                )
+                vanilla_pv = EuropeanAnalyticPricer(vanilla_contract, self.model, self.params).calc_fair_value()
+
+                if spot >= barrier:
+                    # Barrier already breached at valuation time
+                    return 0.0 if inout == InOut.OUT else vanilla_pv
+
+                if barrier <= strike:
+                    # Upper barrier below strike does not knock out put payoff below strike
+                    return vanilla_pv if inout == InOut.OUT else 0.0
+
+                # Continuous up-and-in put when spot < barrier and barrier > strike
+                sqrt_t = np.sqrt(time_to_expiry)
+                mu = (rate - 0.5 * vol ** 2) / (vol ** 2)
+                ratio_h_s = barrier / spot
+
+                x1 = np.log(spot / barrier) / (vol * sqrt_t) + (1.0 + mu) * vol * sqrt_t
+                x2 = np.log(spot / strike) / (vol * sqrt_t) + (1.0 + mu) * vol * sqrt_t
+                y1 = np.log((barrier ** 2) / (spot * strike)) / (vol * sqrt_t) + (1.0 + mu) * vol * sqrt_t
+                y2 = np.log(barrier / spot) / (vol * sqrt_t) + (1.0 + mu) * vol * sqrt_t
+
+                # Reflection terms for continuous up-and-in put (H > K)
+                term_1 = strike * df * norm.cdf(-x2 + vol * sqrt_t) - spot * norm.cdf(-x2)
+                term_2 = strike * df * norm.cdf(-x1 + vol * sqrt_t) - spot * norm.cdf(-x1)
+                term_3 = (
+                    strike * df * (ratio_h_s ** (2.0 * mu)) * norm.cdf(-y1 + vol * sqrt_t)
+                    - spot * (ratio_h_s ** (2.0 * (mu + 1.0))) * norm.cdf(-y1)
+                )
+                term_4 = (
+                    strike * df * (ratio_h_s ** (2.0 * mu)) * norm.cdf(-y2 + vol * sqrt_t)
+                    - spot * (ratio_h_s ** (2.0 * (mu + 1.0))) * norm.cdf(-y2)
+                )
+                uip_pv = direction * (term_1 - term_2 + term_3 + term_4)
+
+                if inout == InOut.IN:
+                    return uip_pv
+                if inout == InOut.OUT:
+                    return vanilla_pv - uip_pv
+
+            self.raise_pricer_not_implemented_error()
+        else:
+            self.contract.raise_incorrect_derivative_type_error()
 
 
 class BarrierBrownianBridgePricer(Pricer):
@@ -633,7 +680,7 @@ class BarrierBrownianBridgePricer(Pricer):
         maturity = contract.expiry
         fv = mean(path_payoff) * self.model.calc_df(maturity)
         fv_contint = [(mean(path_payoff) + 1.96 * mult * np.std(path_payoff, ddof=1) / np.sqrt(self.params.num_of_paths))
-                      - self.model.calc_df(maturity) for mult in [-1, 1]]
+                      * self.model.calc_df(maturity) for mult in [-1, 1]]
         return fv, fv_contint
 
     def calc_fair_value(self) -> float:
