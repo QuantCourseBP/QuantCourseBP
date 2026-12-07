@@ -600,6 +600,17 @@ class BarrierAnalyticPricer(Pricer):
         super().__init__(contract, model, params)
         self._contract: EuropeanBarrierContract = contract
 
+    # a.1 NEW CODE: helper bs_put (Black-Scholes put price)
+    
+    @staticmethod
+    def bs_put(spot: float, strike: float, vol: float, rate: float,
+               time_to_expiry: float, df: float) -> float:
+        d1 = EuropeanAnalyticPricer.calc_d1(spot / strike, vol, rate, time_to_expiry)
+        d2 = EuropeanAnalyticPricer.calc_d2(spot / strike, vol, rate, time_to_expiry)
+        return strike * df * norm.cdf(-d2) - spot * norm.cdf(-d1)
+    
+    # a.1 END NEW CODE
+    
     @staticmethod
     def bs_call(spot: float, strike: float, vol: float, rate: float, time_to_expiry: float, df: float) -> float:
         d1 = EuropeanAnalyticPricer.calc_d1(spot / strike, vol, rate, time_to_expiry)
@@ -629,10 +640,65 @@ class BarrierAnalyticPricer(Pricer):
                     price_dic = direction * spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
                         BarrierAnalyticPricer.bs_call(barrier / spot, strike / barrier, vol, rate, time_to_expiry, df)
                     return price_bs - price_dic
+
+        # a.2 Old code (replaced by the new branches below):
+        # else:
+        #     self.raise_pricer_not_implemented_error()
+
+        # a.2 NEW CODE: UIP / UOP branches
+        elif self.contract.derivative_type == PutCallFwd.PUT:
+            if updown == UpDown.UP:
+
+                # The formula of Lecture 10 is valid only for B >= K
+                if barrier < strike:
+                    self.raise_pricer_not_implemented_error()
+
+                if inout == InOut.IN:
+                    uip = spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
+                        BarrierAnalyticPricer.bs_put(
+                            barrier / spot,
+                            strike / barrier,
+                            vol,
+                            rate,
+                            time_to_expiry,
+                            df
+                        )
+
+                    return direction * uip
+
+                elif inout == InOut.OUT:
+                    uip = spot * (barrier / spot) ** (2 * rate / vol ** 2) * \
+                        BarrierAnalyticPricer.bs_put(
+                            barrier / spot,
+                            strike / barrier,
+                            vol,
+                            rate,
+                            time_to_expiry,
+                            df
+                        )
+
+                    vanilla_put = BarrierAnalyticPricer.bs_put(
+                        spot,
+                        strike,
+                        vol,
+                        rate,
+                        time_to_expiry,
+                        df
+                    )
+
+                    uop = vanilla_put - uip
+
+                    return direction * uop
+
         else:
             self.raise_pricer_not_implemented_error()
- 
 
+        self.raise_pricer_not_implemented_error()
+        # a.2 END NEW CODE
+
+
+
+        
 class BarrierBrownianBridgePricer(Pricer):
     def __init__(self, contract: EuropeanBarrierContract, model: MarketModel, params: Params):
         if not isinstance(contract, EuropeanBarrierContract):

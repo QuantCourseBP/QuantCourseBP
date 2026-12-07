@@ -261,6 +261,56 @@ class TestBarrierPricer:
             assert pv[1][i] == pytest.approx(expected_pv[i+1])
 
 
+    # c) NEW CODE: in-out parity test for up-barrier puts
 
+    @pytest.mark.parametrize(
+        'strike, barrier',
+        [
+            (100, 110),
+            (100, 120),
+            (100, 150),
+            (90, 110),
+            (110, 110)
+        ]
+    )
+    def test_barrier_in_out_parity(self, strike, barrier):
+
+        # Up-and-in put
+        contract_in = EuropeanBarrierContract(
+            self.und, PutCallFwd.PUT, LongShort.LONG,
+            strike, self.exp, self.num_mon,
+            barrier, UpDown.UP, InOut.IN
+        )
+
+        # Up-and-out put
+        contract_out = EuropeanBarrierContract(
+            self.und, PutCallFwd.PUT, LongShort.LONG,
+            strike, self.exp, self.num_mon,
+            barrier, UpDown.UP, InOut.OUT
+        )
+
+        # Vanilla European put
+        contract_put = EuropeanContract(
+            self.und, PutCallFwd.PUT, LongShort.LONG,
+            strike, self.exp
+        )
+
+        # Calculate analytical prices
+        uip = BarrierAnalyticPricer(
+            contract_in, self.model, Params()
+        ).calc_fair_value()
+
+        uop = BarrierAnalyticPricer(
+            contract_out, self.model, Params()
+        ).calc_fair_value()
+
+        put = EuropeanAnalyticPricer(
+            contract_put, self.model, Params()
+        ).calc_fair_value()
+
+        # Verify in-out parity
+        assert uip + uop == pytest.approx(put)
+
+    # c) END NEW CODE
 
 
