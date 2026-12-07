@@ -26,6 +26,7 @@ class Measure(str, Enum):
 class GreekMethod(str, Enum):
     ANALYTIC: str = 'ANALYTIC'
     BUMP: str = 'BUMP'
+    PATH_SCALING: str = 'PATH_SCALING'  # MC delta: base simulation scaled with the spot bump, no resimulation
 
 
 class LongShort(str, Enum):

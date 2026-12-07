@@ -485,6 +485,27 @@ class GenericMCPricer(Pricer):
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
 
+    def calc_delta(self, method: GreekMethod) -> float:
+        if method != GreekMethod.PATH_SCALING:
+            return super().calc_delta(method)
+        if self.params.control_variate:
+            raise ValueError('Delta by path scaling is not implemented with control variate.')
+        # In the BSVol and FlatVol models the vol does not depend on the spot, and every simulated spot is proportional
+        # to the initial spot. So the paths of the bumped spot S0 * (1 +- bump) are the base paths scaled by (1 +- bump).
+        spot_paths = self.mc_method.simulate_spot_paths()
+        contractual_timeline = self.contract.get_timeline()
+        num_of_paths = self.params.num_of_paths
+        df = self.model.calc_df(self.contract.expiry)
+        bumped_fair_values = list()
+        for scale in (1 + self.relative_bump_size, 1 - self.relative_bump_size):
+            path_payoff = np.empty(num_of_paths)
+            for path in range(num_of_paths):
+                fixing_schedule = dict(zip([0] + contractual_timeline,
+                                           scale * np.concatenate((np.array([self.model.spot]), spot_paths[path, :]))))
+                path_payoff[path] = self.contract.payoff(fixing_schedule)
+            bumped_fair_values.append(mean(path_payoff) * df)
+        return (bumped_fair_values[0] - bumped_fair_values[1]) / (2 * self.relative_bump_size * self.model.spot)
+
     def apply_control_var_adj(self, path_payoff, spot_paths) -> None:
         pricer_cv = self.get_controlvar_helper_pricer(self.contract)
         contract_cv = pricer_cv.contract
