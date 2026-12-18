@@ -484,6 +484,53 @@ class GenericMCPricer(Pricer):
 
     def calc_fair_value(self) -> float:
         return self.calc_fair_value_with_ci()[0]
+    def calc_delta_improved(self) -> float:
+        # Use the standard method for unsupported cases
+        if not isinstance(self.model, FlatVolModel):
+            return self.calc_delta(GreekMethod.BUMP)
+
+        if self.params.control_variate:
+            return self.calc_delta(GreekMethod.BUMP)
+
+        # Simulate spot paths once
+        spot_paths = self.mc_method.simulate_spot_paths()
+
+        spot = self.model.spot
+        delta = self.relative_bump_size
+        bump_size = spot * delta
+        timeline = self.contract.get_timeline()
+
+        # Scale the simulated paths
+        paths_up = spot_paths * (1 + delta)
+        paths_down = spot_paths * (1 - delta)
+
+        payoffs_up = []
+        payoffs_down = []
+
+        # Calculate payoffs for bumped paths
+        for path in range(self.params.num_of_paths):
+            fixing_up = dict(zip(
+                [0] + timeline,
+                np.concatenate(([spot + bump_size], paths_up[path]))
+            ))
+
+            fixing_down = dict(zip(
+                [0] + timeline,
+                np.concatenate(([spot - bump_size], paths_down[path]))
+            ))
+
+            payoffs_up.append(self.contract.payoff(fixing_up))
+            payoffs_down.append(self.contract.payoff(fixing_down))
+
+        # Calculate discounted option prices
+        df = self.model.calc_df(self.contract.expiry)
+
+        pv_up = np.mean(payoffs_up) * df
+        pv_down = np.mean(payoffs_down) * df
+
+        # Calculate Delta
+        return (pv_up - pv_down) / (2 * bump_size)
+
 
     def apply_control_var_adj(self, path_payoff, spot_paths) -> None:
         pricer_cv = self.get_controlvar_helper_pricer(self.contract)

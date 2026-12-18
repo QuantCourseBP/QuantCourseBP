@@ -82,34 +82,63 @@ class MCMethodFlatVol(MCMethod):
     def __int__(self, contract: Contract, model: FlatVolModel, params: MCParams):
         super().__init__(contract, model, params)
 
+   
     def evolve_simulated_spot(self, t_from: float, t_to: float, spot_from: float, z: float) -> float:
         vol = self.model.get_vol(self.contract.strike, self.contract.expiry)
         rate = self.model.risk_free_rate
         dt = t_to - t_from
+
         if self.params.evolve_spot_method == MCNumMethod.EXACT:
-            new_spot = spot_from * np.exp((rate - 0.5 * vol**2) * dt + (vol * z * np.sqrt(dt)))
+            new_spot = spot_from * np.exp(
+                (rate - 0.5 * vol**2) * dt + vol * z * np.sqrt(dt)
+            )
+
         elif self.params.evolve_spot_method == MCNumMethod.EULER:
-            new_spot = spot_from + rate*spot_from*dt + vol*spot_from*z*np.sqrt(dt)
+            new_spot = spot_from + rate * spot_from * dt \
+                       + vol * spot_from * z * np.sqrt(dt)
+
+        elif self.params.evolve_spot_method == MCNumMethod.MILSTEIN:
+            new_spot = spot_from + rate * spot_from * dt \
+                       + vol * spot_from * z * np.sqrt(dt) \
+                       + 0.5 * vol**2 * spot_from * dt * (z**2 - 1)
+
         else:
-            raise TypeError(self.params.evolve_spot_method + " evolve method is not implemented")
+            raise TypeError(
+                self.params.evolve_spot_method + " evolve method is not implemented"
+            )
+
         return new_spot
+
 
 
 class MCMethodBS(MCMethod):
-    def __int__(self, contract: Contract, model: BSVolModel, params: MCParams):
-        super().__init__(contract, model, params)
-
+    
     def evolve_simulated_spot(self, t_from: float, t_to: float, spot_from: float, z: float) -> float:
         vol = self.model.get_vol(self.contract.strike, self.contract.expiry)
         rate = self.model.risk_free_rate
         dt = t_to - t_from
+
         if self.params.evolve_spot_method == MCNumMethod.EXACT:
-            new_spot = spot_from * np.exp((rate - 0.5 * vol**2) * dt + (vol * z * np.sqrt(dt)))
+            new_spot = spot_from * np.exp(
+                (rate - 0.5 * vol**2) * dt + vol * z * np.sqrt(dt)
+            )
+
         elif self.params.evolve_spot_method == MCNumMethod.EULER:
-            new_spot = spot_from + rate*spot_from*dt + vol*spot_from*z*np.sqrt(dt)
+            new_spot = spot_from + rate * spot_from * dt \
+                       + vol * spot_from * z * np.sqrt(dt)
+
+        elif self.params.evolve_spot_method == MCNumMethod.MILSTEIN:
+            new_spot = spot_from + rate * spot_from * dt \
+                       + vol * spot_from * z * np.sqrt(dt) \
+                       + 0.5 * vol**2 * spot_from * dt * (z**2 - 1)
+
         else:
-            raise TypeError(self.params.evolve_spot_method + " evolve method is not implemented")
+            raise TypeError(
+                self.params.evolve_spot_method + " evolve method is not implemented"
+            )
+
         return new_spot
+
 
 
 class BlackScholesPDE(NumericalMethod):
